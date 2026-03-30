@@ -254,6 +254,9 @@ func (p *NamedProcessCollector) start() {
 }
 
 func (p *NamedProcessCollector) scrape(ch chan<- prometheus.Metric) {
+	// TODO(initialed85): contrived way of causing slow scrapes
+	time.Sleep(time.Second * 1)
+
 	permErrs, groups, err := p.Update(p.source.AllProcs())
 	p.scrapePartialErrors += permErrs.Partial
 	if err != nil {

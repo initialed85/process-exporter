@@ -421,3 +421,31 @@ process_open_fds 10
 ```
 
 For further information about TLS configuration, please visit: [exporter-toolkit](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md)
+
+## Hack notes for testing kakkoyun/goroutine_leak
+
+- Clone https://github.com/kakkoyun/client_golang.git + checkout `kakkoyun/goroutine_leak`
+- Clone https://github.com/initialed85/process-exporter + checkout `kakkoyun/goroutine_leak`
+
+Prereqs:
+
+- fd-find
+- entr
+
+```shell
+# shell 1 - from folder that you pulled both repos
+fd . client_golang | entr -n -r -cc -s "rsync -arvP client_golang/ process-exporter/client_golang/"
+
+# shell 2 - run the process-exporter
+cd process-exporter
+fd . client_golang | entr -n -r -cc -s "docker build -t process-exporter -f ./Dockerfile . && docker run --rm -p 9256:9256 --user 1000 process-exporter"
+
+# shell 3 - load it up with requests that time out early
+while true; do date; timeout 0.1 curl -s http://127.0.0.1:9256/metrics | grep fds; done
+
+# shell 4 - load it up with requests that don't time out
+while true; do date; curl -s http://127.0.0.1:9256/metrics | grep fds; done
+```
+
+You should observe that every nth timed out request succeeds (picking up the result of one of its own earlier requests) and every not-timed-out request
+succeeds at the rate of the arbitrary sleep introduced duration collection / scraping.
